@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>文件查重</title>
+  <link rel="stylesheet" href="ui/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="logo.png" alt="" class="brand-logo" />
+        <div class="brand-text">
+          <h1>文件查重</h1>
+          <p>重复文件与相似内容检测 · 可视化对比 · 安全清理</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="ver">v1.0.1</span>
+        <button class="btn ghost small" id="btnClearCache" title="清除本地指纹缓存">清理缓存</button>
+      </div>
+    </header>
+
+    <section class="panel" id="panelSetup">
+      <div class="setup-mini" id="setupMini">
+        <span class="setup-mini-text" id="setupMiniText"></span>
+        <span class="setup-mini-actions">
+          <button class="btn ghost small" id="btnRescan">重新扫描</button>
+          <button class="btn ghost small" id="btnExpandSetup">展开设置</button>
+        </span>
+      </div>
+      <div class="pathbar">
+        <div class="chips" id="chips"></div>
+        <div class="pathrow">
+          <input type="text" id="pathInput" placeholder="粘贴文件夹或视频路径后回车，或使用右侧按钮选择" />
+          <button class="btn" id="btnAddDir">选择文件夹</button>
+          <button class="btn" id="btnAddFiles">选择视频</button>
+        </div>
+      </div>
+      <div class="optbar">
+        <label class="field">扫描类型
+          <select id="optMode" title="视频模式会额外比对内容相似的视频；全部文件模式按完整内容哈希精确判重">
+            <option value="video">视频（含内容相似）</option>
+            <option value="files">全部文件（精确去重）</option>
+          </select>
+        </label>
+        <label class="chk"><input type="checkbox" id="optSub" checked /><span>包含子文件夹</span></label>
+        <label class="field">最小体积
+          <input type="number" id="optMinSize" min="0" max="102400" step="1" value="5" />
+          <span class="unit">MB</span>
+        </label>
+        <label class="field video-only">检测强度
+          <select id="optFrames" title="检测强度越高越准，但每个视频要抽更多帧，机械盘上明显更慢">
+            <option value="2">极速（2 帧）</option>
+            <option value="3">标准（3 帧）</option>
+            <option value="4">细致（4 帧）</option>
+            <option value="6">极致（6 帧，可认掐头副本）</option>
+          </select>
+        </label>
+        <label class="chk video-only"><input type="checkbox" id="optSimilar" checked /><span>检测内容相似</span></label>
+        <label class="field video-only">相似范围
+          <select id="optScope" title="“文件名相近”只比对名字相似的视频（转码/改名副本也能命中），速度约为全库的 1/5">
+            <option value="name">文件名相近（快）</option>
+            <option value="all">全库（最准）</option>
+          </select>
+        </label>
+        <label class="field range video-only">相似阈值
+          <input type="range" id="optSim" min="70" max="98" step="1" value="88" />
+          <b id="simVal">88%</b>
+        </label>
+        <button class="btn ghost small" id="btnCollapseSetup" title="收起设置区，给结果列表留出更多空间">收起设置</button>
+        <button class="btn primary" id="btnScan">开始扫描</button>
+      </div>
+
+      <details class="adv" id="advFilter">
+        <summary>更多筛选（类型 / 扩展名 / 体积 / 时间 / 目录规则 / 文件名）</summary>
+        <div class="adv-grid">
+          <div class="adv-block">
+            <span class="adv-label">快速类型</span>
+            <div class="adv-chips" id="typeChips">
+              <button type="button" class="chipbtn" data-exts="jpg,jpeg,png,gif,bmp,webp,heic,tif,tiff,raw,cr2,nef,arw">图片</button>
+              <button type="button" class="chipbtn" data-exts="pdf,doc,docx,xls,xlsx,ppt,pptx,txt,md,csv,epub,mobi">文档</button>
+              <button type="button" class="chipbtn" data-exts="mp4,mkv,avi,mov,wmv,flv,ts,m4v,mp3,flac,wav,aac,m4a,wma,ogg">音视频</button>
+              <button type="button" class="chipbtn" data-exts="zip,rar,7z,tar,gz,bz2,xz,iso">压缩包</button>
+              <button type="button" class="chipbtn" data-exts="exe,msi,apk,ipa,dmg,pkg,deb,rpm">安装包</button>
+              <button type="button" class="chipbtn" data-exts="js,ts,py,java,c,cpp,h,cs,go,rs,php,html,css,json,xml,sh,bat,ps1">代码</button>
+              <button type="button" class="chipbtn clear" id="typeClear">清空</button>
+            </div>
+          </div>
+          <label class="field">扩展名
+            <input type="text" id="optExt" placeholder="留空=全部类型，如 jpg;png;pdf" />
+          </label>
+          <label class="field">排除扩展名
+            <input type="text" id="optExtExclude" placeholder="如 tmp;bak;log;part" />
+          </label>
+          <label class="field">最大体积
+            <input type="number" id="optMaxSize" min="0" step="1" placeholder="0=不限" />
+            <span class="unit">MB</span>
+          </label>
+          <label class="field">修改时间
+            <select id="optTime">
+              <option value="0">不限</option>
+              <option value="7">近 7 天</option>
+              <option value="30">近 30 天</option>
+              <option value="90">近 90 天</option>
+              <option value="365">近 1 年</option>
+            </select>
+          </label>
+          <label class="field">仅扫描目录
+            <input type="text" id="optInclude" placeholder="留空=不限，多个用 ; 分隔" />
+          </label>
+          <label class="field">排除目录
+            <input type="text" id="optExclude" placeholder="如 D:\临时;node_modules" />
+          </label>
+          <label class="field">跳过文件名含
+            <input type="text" id="optExWords" placeholder="如 预告;sample;副本" />
+          </label>
+          <label class="field">文件数上限
+            <input type="number" id="optMaxFiles" min="0" step="100" placeholder="0=不限" />
+          </label>
+          <label class="chk"><input type="checkbox" id="optHidden" checked /><span>跳过隐藏文件</span></label>
+        </div>
+      </details>
+    </section>
+
+    <section class="progress hidden" id="panelProgress">
+      <div class="pg-head">
+        <span class="pg-phase" id="pgPhase">准备中</span>
+        <span class="pg-pct" id="pgPct">0%</span>
+      </div>
+      <div class="pg-track"><div class="pg-fill" id="pgFill"></div></div>
+      <div class="pg-foot">
+        <span class="pg-detail" id="pgDetail">—</span>
+        <button class="btn ghost small" id="btnCancelScan">停止扫描</button>
+      </div>
+    </section>
+
+    <section class="summary hidden" id="panelSummary">
+      <div class="stat"><span class="k">扫描文件</span><b class="v" id="stFiles">0</b></div>
+      <div class="stat"><span class="k">总体积</span><b class="v" id="stSize">0 B</b></div>
+      <div class="stat"><span class="k"><span class="video-word">重复 / 相似分组</span><span class="files-word hidden">重复分组</span></span><b class="v" id="stGroups">0 / 0</b></div>
+      <div class="stat"><span class="k">可释放空间</span><b class="v danger" id="stReclaim">0 B</b></div>
+    </section>
+
+    <section class="resultbar hidden" id="resultbar">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="exact">完全重复 <i id="cntExact">0</i></button>
+        <button class="tab video-word" data-tab="similar">内容相似 <i id="cntSimilar">0</i></button>
+      </div>
+      <div class="tools">
+        <label class="field compact">保留策略
+          <select id="keepStrategy" title="决定每组保留哪一个，其余可勾选删除">
+            <option value="auto">自动（重复留最早 / 相似留画质最好）</option>
+            <optgroup label="按画质">
+              <option value="highestRes">分辨率最高</option>
+              <option value="highestBitrate">码率最高</option>
+              <option value="longest">时长最长</option>
+              <option value="largest">体积最大</option>
+            </optgroup>
+            <optgroup label="按时间">
+              <option value="oldest">修改时间最早</option>
+              <option value="newest">修改时间最新</option>
+            </optgroup>
+            <optgroup label="按省空间">
+              <option value="smallest">体积最小</option>
+            </optgroup>
+            <optgroup label="按命名与位置">
+              <option value="noCopy">文件名不带副本标记</option>
+              <option value="shallow">路径层级最浅</option>
+            </optgroup>
+          </select>
+        </label>
+        <button class="btn ghost small" id="btnCheckDup">勾选可删除</button>
+        <button class="btn ghost small" id="btnClearSel">清空选择</button>
+        <button class="btn ghost small hidden" id="btnIgnored" title="点击恢复被忽略的分组">已忽略 0 组</button>
+        <button class="btn ghost small hidden" id="btnCleanup" title="查看历次删除记录">清理记录 0</button>
+        <button class="btn ghost small" id="btnReport">导出报告</button>
+        <button class="btn ghost small" id="btnReportTxt" title="纯文本报告，记事本直接打开">导出 TXT</button>
+      </div>
+    </section>
+
+    <section class="cleanup hidden" id="cleanupPanel">
+      <div class="cleanup-head">
+        <b>清理记录</b>
+        <span class="cleanup-sum" id="cleanupSum">还没有删除过文件</span>
+        <button class="btn ghost small" id="btnClearCleanup">清空记录</button>
+        <button class="btn ghost small" id="btnCloseCleanup">收起</button>
+      </div>
+      <div class="cleanup-list" id="cleanupList"></div>
+    </section>
+
+    <section class="list" id="list">
+      <div class="empty" id="empty">
+        <div class="empty-icon video-word">🎬</div>
+        <div class="empty-icon files-word hidden">🗂️</div>
+        <p class="empty-title">选择要扫描的范围后开始</p>
+        <p class="empty-sub video-word">先按文件大小与内容哈希找出完全相同的视频，再用抽帧指纹比对内容相似的视频</p>
+        <p class="empty-sub files-word hidden">按完整内容哈希找出内容完全相同的文件，支持任意类型（图片、文档、压缩包、安装包等）</p>
+      </div>
+    </section>
+
+    <footer class="actionbar hidden" id="actionbar">
+      <div class="selinfo">已选 <b id="selCount">0</b> 个文件 · 可释放 <b class="danger" id="selSize">0 B</b></div>
+      <label class="field compact">删除方式
+        <select id="deleteMode" title="移到回收站可以恢复；永久删除不进入回收站，执行前会弹出系统对话框再次确认">
+          <option value="trash">移到回收站</option>
+          <option value="permanent">永久删除</option>
+        </select>
+      </label>
+      <button class="btn danger" id="btnDelete">移入回收站</button>
+    </footer>
+  </div>
+
+  <div class="modal hidden" id="modal">
+    <div class="modal-card">
+      <h3 id="modalTitle">确认</h3>
+      <p id="modalText"></p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="modalCancel">取消</button>
+        <button class="btn danger" id="modalOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+
+  <script src="ui/app.js"></script>
+</body>
+</html>
